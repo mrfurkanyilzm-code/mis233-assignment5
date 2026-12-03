@@ -3,7 +3,7 @@ import { createApp } from "../src/app.ts";
 import { createDb, migrate } from "../src/db.ts";
 import type { Db } from "../src/db.ts";
 
-export type TestApp = ReturnType<typeof createApp> & { testDb: Db };
+export type TestApp = Awaited<ReturnType<typeof createApp>> & { testDb: Db };
 export type TaskInput = {
   title: string;
   status?: "todo" | "in-progress" | "done";
@@ -15,11 +15,33 @@ export type TaskInput = {
  * (An in-memory database loses its tables after a transaction with libSQL,
  * so a temporary file is the safe choice.)
  */
-export async function freshApp() {
-  const file = await Deno.makeTempFile({ suffix: ".db" });
-  const db = createDb(`file:${file}`);
+export async function freshApp(uploadDir?: string) {
+  const tempDir = await Deno.makeTempDir();
+  const databaseFile = `${tempDir}/test.db`;
+  const kvFile = `${tempDir}/test.kv`;
+  const db = createDb(`file:${databaseFile}`);
+  const kv = await Deno.openKv(kvFile);
   await migrate(db);
-  return Object.assign(createApp(db), { testDb: db });
+  const app = await createApp(db, kv, { uploadDir });
+  const close = app.close;
+  app.close = async () => {
+    await close();
+    await kv.close();
+    await Promise.all(db.clients.map((client) => client.close()));
+    await Deno.remove(tempDir, { recursive: true });
+  };
+  app[Symbol.asyncDispose] = app.close;
+  return Object.assign(app, { testDb: db });
+}
+
+export async function temporaryDirectory() {
+  const path = await Deno.makeTempDir();
+  return {
+    path,
+    async [Symbol.asyncDispose]() {
+      await Deno.remove(path, { recursive: true });
+    },
+  };
 }
 
 export async function registerAndLogin(

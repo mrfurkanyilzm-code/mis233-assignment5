@@ -9,7 +9,7 @@ import { Pool } from "../src/pool.ts";
 import { createTask, freshApp, registerAndLogin } from "./helpers.ts";
 
 Deno.test("registration creates a welcome task within its transaction", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   await registerAndLogin(app, "welcome@example.com", "password123");
 
   const welcomeTasks = await app.testDb.pool.use((client) =>
@@ -22,7 +22,7 @@ Deno.test("registration creates a welcome task within its transaction", async ()
 });
 
 Deno.test("task transaction rolls back inserted rows on failure", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   await app.testDb.pool.use(async (client) => {
     const db = drizzle(client, { schema });
     try {
@@ -56,7 +56,7 @@ Deno.test("task transaction rolls back inserted rows on failure", async () => {
 });
 
 Deno.test("summary groups active task counts by status with one query", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const token = await registerAndLogin(app, "summary@example.com", "password123");
   await createTask(app, token, { title: "In progress", status: "in-progress" });
   await createTask(app, token, { title: "Done", status: "done" });
@@ -98,7 +98,7 @@ Deno.test("summary groups active task counts by status with one query", async ()
 });
 
 Deno.test("pool limits 20 concurrent jobs to three active resources", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   assertEquals((await app.request("/health")).status, 200);
 
   const pool = new Pool([0, 1, 2]);

@@ -3,7 +3,7 @@ import { assert, assertEquals } from "@std/assert";
 import { freshApp } from "./helpers.ts";
 
 Deno.test("POST /auth/register creates a user without leaking the password hash", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const res = await app.request("/auth/register", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -15,7 +15,7 @@ Deno.test("POST /auth/register creates a user without leaking the password hash"
 });
 
 Deno.test("POST /auth/register rejects a duplicate email", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const options = {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -29,7 +29,7 @@ Deno.test("POST /auth/register rejects a duplicate email", async () => {
 });
 
 Deno.test("POST /auth/register rejects an invalid body", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const res = await app.request("/auth/register", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -43,7 +43,7 @@ Deno.test("POST /auth/register rejects an invalid body", async () => {
 });
 
 Deno.test("POST /auth/login returns a token for valid credentials", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const credentials = { email: "person@example.com", password: "password123" };
   await app.request("/auth/register", {
     method: "POST",
@@ -65,7 +65,7 @@ Deno.test("POST /auth/login returns a token for valid credentials", async () => 
 });
 
 Deno.test("POST /auth/login rejects a wrong password", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   await app.request("/auth/register", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -82,7 +82,7 @@ Deno.test("POST /auth/login rejects a wrong password", async () => {
 });
 
 Deno.test("POST /auth/login rejects an unknown email with the same error", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const res = await app.request("/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -94,7 +94,7 @@ Deno.test("POST /auth/login rejects an unknown email with the same error", async
 });
 
 Deno.test("API paths reject requests without a bearer token", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const res = await app.request("/api/tasks");
 
   assertEquals(res.status, 401);
@@ -102,7 +102,7 @@ Deno.test("API paths reject requests without a bearer token", async () => {
 });
 
 Deno.test("API paths reject an invalid bearer token", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const res = await app.request("/api/tasks", {
     headers: { Authorization: "Bearer not-a-valid-token" },
   });

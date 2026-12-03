@@ -10,7 +10,7 @@ import { users } from "../src/schema.ts";
 import { freshApp, registerAndLogin } from "./helpers.ts";
 
 Deno.test("JWT tampering, wrong secrets, and expiration are rejected", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const token = await registerAndLogin(app, "jwt@example.com", "password123");
   const [header, payload] = token.split(".");
   const tampered = `${header}.${payload}.invalid-signature`;
@@ -32,7 +32,7 @@ Deno.test("JWT tampering, wrong secrets, and expiration are rejected", async () 
 });
 
 Deno.test("admin users route requires an admin role", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const unauthenticated = await app.request("/api/admin/users");
   assertEquals(unauthenticated.status, 401);
 
@@ -60,7 +60,7 @@ Deno.test("admin users route requires an admin role", async () => {
 });
 
 Deno.test("request IDs are returned in headers and not-found bodies", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const notFound = await app.request("/no-such-route");
   const requestId = notFound.headers.get("x-request-id");
   const body: unknown = await notFound.json();
@@ -75,7 +75,7 @@ Deno.test("request IDs are returned in headers and not-found bodies", async () =
 });
 
 Deno.test("health, readiness, and configuration validation work", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const health = await app.request("/healthz");
   assertEquals(health.status, 200);
   assertEquals(await health.json(), { ok: true });
@@ -104,7 +104,7 @@ Deno.test("health, readiness, and configuration validation work", async () => {
 });
 
 Deno.test("sixth failed-window login attempt is rate limited", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const email = "ratelimit@example.com";
   const password = "password123";
   const headers = { "Content-Type": "application/json" };

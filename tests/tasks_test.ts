@@ -27,7 +27,7 @@ function authHeaders(token: string): HeadersInit {
 }
 
 Deno.test("POST /api/tasks creates a task with default status and priority", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const token = await registerAndLogin(app, "owner@example.com", "password123");
   const response = await createTask(app, token, { title: "Write tests" });
   const task = object(await response.json());
@@ -39,7 +39,7 @@ Deno.test("POST /api/tasks creates a task with default status and priority", asy
 });
 
 Deno.test("POST and PUT /api/tasks reject invalid task bodies", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const token = await registerAndLogin(app, "owner@example.com", "password123");
   const badCreate = await createTask(app, token, { title: "" });
   await assertValidationError(badCreate);
@@ -55,7 +55,7 @@ Deno.test("POST and PUT /api/tasks reject invalid task bodies", async () => {
 });
 
 Deno.test("GET, PUT, and DELETE operate on the authenticated user's task", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const token = await registerAndLogin(app, "owner@example.com", "password123");
   const created = await createTask(app, token, { title: "Original task" });
   const id = await taskId(created);
@@ -103,7 +103,7 @@ Deno.test("GET, PUT, and DELETE operate on the authenticated user's task", async
 });
 
 Deno.test("users cannot read, update, delete, or list another user's tasks", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const tokenA = await registerAndLogin(app, "a@example.com", "password123");
   const tokenB = await registerAndLogin(app, "b@example.com", "password123");
   const created = await createTask(app, tokenA, { title: "Private task" });
@@ -141,7 +141,7 @@ Deno.test("users cannot read, update, delete, or list another user's tasks", asy
 });
 
 Deno.test("GET /api/tasks paginates results and returns the total", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const token = await registerAndLogin(app, "owner@example.com", "password123");
   await createTask(app, token, { title: "Second" });
   await createTask(app, token, { title: "Third" });
@@ -159,7 +159,7 @@ Deno.test("GET /api/tasks paginates results and returns the total", async () => 
 });
 
 Deno.test("GET /api/tasks filters by status and returns the filtered total", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const token = await registerAndLogin(app, "owner@example.com", "password123");
   await createTask(app, token, { title: "Todo task" });
   await createTask(app, token, { title: "Done one", status: "done" });
@@ -180,7 +180,7 @@ Deno.test("GET /api/tasks filters by status and returns the filtered total", asy
 });
 
 Deno.test("GET /api/tasks rejects invalid query parameters", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const token = await registerAndLogin(app, "owner@example.com", "password123");
 
   for (const query of ["status=invalid", "limit=1000", "page=abc"]) {
@@ -192,7 +192,7 @@ Deno.test("GET /api/tasks rejects invalid query parameters", async () => {
 });
 
 Deno.test("task routes reject invalid task ids", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const token = await registerAndLogin(app, "owner@example.com", "password123");
   const response = await app.request("/api/tasks/0", {
     headers: authHeaders(token),
@@ -203,7 +203,7 @@ Deno.test("task routes reject invalid task ids", async () => {
 });
 
 Deno.test("unknown routes return the unified not-found response", async () => {
-  const app = await freshApp();
+  await using app = await freshApp();
   const response = await app.request("/unknown-route");
 
   assertEquals(response.status, 404);

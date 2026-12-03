@@ -7,6 +7,7 @@ const configSchema = z.object({
   JWT_SECRET: z.string().min(1).default("dev-secret"),
   APP_ENV: z.enum(["development", "test", "production"]).default("development"),
   ADMIN_EMAIL: z.email().optional(),
+  UPLOAD_DIR: z.string().min(1).default("uploads"),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;
