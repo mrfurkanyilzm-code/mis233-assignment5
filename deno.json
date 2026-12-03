@@ -1,3 +1,4 @@
+// Muhammet Furkan Yılmaz - 2024502108
 {
   "tasks": {
     "dev": "deno run -A --watch src/main.ts",
@@ -6,6 +7,9 @@
     "check": "deno check src/*.ts tests/*.ts",
     "fmt": "deno fmt",
     "lint": "deno lint",
+    "db:generate": "deno run -A npm:drizzle-kit generate",
+    "db:migrate": "deno run -A npm:drizzle-kit migrate",
+    "seed": "deno run -A scripts/seed.ts",
     "ui:install": "cd ui && deno install",
     "ui:dev": "cd ui && deno task dev"
   },
@@ -15,7 +19,9 @@
     "bcryptjs": "npm:bcryptjs@^3",
     "drizzle-orm": "npm:drizzle-orm@^0.44",
     "drizzle-orm/libsql": "npm:drizzle-orm@^0.44/libsql",
+    "drizzle-orm/libsql/migrator": "npm:drizzle-orm@^0.44/libsql/migrator",
     "drizzle-orm/sqlite-core": "npm:drizzle-orm@^0.44/sqlite-core",
+    "drizzle-kit": "npm:drizzle-kit@^0.31",
     "@libsql/client": "npm:@libsql/client@^0.15",
     "@std/assert": "jsr:@std/assert@^1"
   },

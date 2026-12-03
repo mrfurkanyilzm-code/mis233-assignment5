@@ -1,8 +1,9 @@
 // Muhammet Furkan Yılmaz - 2024502108
 import { createApp } from "../src/app.ts";
 import { createDb, migrate } from "../src/db.ts";
+import type { Db } from "../src/db.ts";
 
-export type TestApp = ReturnType<typeof createApp>;
+export type TestApp = ReturnType<typeof createApp> & { testDb: Db };
 export type TaskInput = {
   title: string;
   status?: "todo" | "in-progress" | "done";
@@ -18,7 +19,7 @@ export async function freshApp() {
   const file = await Deno.makeTempFile({ suffix: ".db" });
   const db = createDb(`file:${file}`);
   await migrate(db);
-  return createApp(db);
+  return Object.assign(createApp(db), { testDb: db });
 }
 
 export async function registerAndLogin(

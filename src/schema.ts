@@ -1,5 +1,5 @@
 // Muhammet Furkan Yılmaz - 2024502108
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 
 // Worked example: the users table.
@@ -7,6 +7,7 @@ export const users = sqliteTable("users", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
+  role: text("role", { enum: ["user", "admin"] }).notNull().default("user"),
   // A SQL default runs for every row. A JavaScript Date.now() here would run once.
   createdAt: integer("created_at").notNull().default(sql`(strftime('%s','now'))`),
 });
@@ -29,4 +30,6 @@ export const tasks = sqliteTable("tasks", {
     .notNull()
     .default("medium"),
   createdAt: integer("created_at").notNull().default(sql`(strftime('%s','now'))`),
-});
+  deletedAt: text("deleted_at"),
+  attachment: text("attachment"),
+}, (table) => [index("idx_tasks_user_status").on(table.userId, table.status)]);

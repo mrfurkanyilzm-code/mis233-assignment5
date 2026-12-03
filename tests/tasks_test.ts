@@ -93,6 +93,13 @@ Deno.test("GET, PUT, and DELETE operate on the authenticated user's task", async
   });
   assertEquals(missingResponse.status, 404);
   assertEquals(await missingResponse.json(), { error: "not found" });
+
+  const restoreResponse = await app.request(`/api/tasks/${id}/restore`, {
+    method: "POST",
+    headers: authHeaders(token),
+  });
+  assertEquals(restoreResponse.status, 200);
+  assertEquals(object(await restoreResponse.json()).deletedAt, null);
 });
 
 Deno.test("users cannot read, update, delete, or list another user's tasks", async () => {
@@ -127,13 +134,15 @@ Deno.test("users cannot read, update, delete, or list another user's tasks", asy
     headers: authHeaders(tokenB),
   });
   assertEquals(listResponse.status, 200);
-  assertEquals(object(await listResponse.json()).items, []);
+  const listed = object(await listResponse.json()).items;
+  assert(Array.isArray(listed));
+  assertEquals(listed.length, 1);
+  assertEquals(object(listed[0]).title, "Welcome!");
 });
 
 Deno.test("GET /api/tasks paginates results and returns the total", async () => {
   const app = await freshApp();
   const token = await registerAndLogin(app, "owner@example.com", "password123");
-  await createTask(app, token, { title: "First" });
   await createTask(app, token, { title: "Second" });
   await createTask(app, token, { title: "Third" });
 
