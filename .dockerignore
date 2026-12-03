@@ -1,0 +1,7 @@
+ui
+tests
+*.db*
+.env*
+uploads
+.git
+AGENTS.md

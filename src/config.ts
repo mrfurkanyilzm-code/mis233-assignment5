@@ -4,6 +4,7 @@ import { z } from "zod";
 const configSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65_535).default(8000),
   DATABASE_URL: z.string().min(1).default("file:./tasks.db"),
+  DATABASE_AUTH_TOKEN: z.string().min(1).optional(),
   JWT_SECRET: z.string().min(1).default("dev-secret"),
   APP_ENV: z.enum(["development", "test", "production"]).default("development"),
   ADMIN_EMAIL: z.email().optional(),

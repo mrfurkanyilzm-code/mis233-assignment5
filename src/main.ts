@@ -4,7 +4,7 @@ import { createDb, migrate } from "./db.ts";
 import { config } from "./config.ts";
 import { purgeOldDone } from "./jobs.ts";
 
-const db = createDb(config.DATABASE_URL);
+const db = createDb(config.DATABASE_URL, 3, config.DATABASE_AUTH_TOKEN);
 await migrate(db);
 
 Deno.cron("purge old done tasks", "0 3 * * *", async () => {

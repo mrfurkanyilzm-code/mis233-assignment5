@@ -50,3 +50,34 @@ used `idx_tasks_user_status` in 1.595 ms with it; timings vary by machine and ca
 `compareNPlusOneQueryCounts(db, userId)` in `src/summary_benchmark.ts` compares one task
 query plus one user query per active task against a single join. For three active tasks,
 that is four queries versus one.
+
+## Deployment
+
+The API supports both local SQLite and hosted Turso/libSQL. Configure `DATABASE_URL` with
+the database URL and, for authenticated remote databases, set `DATABASE_AUTH_TOKEN`. Set
+`JWT_SECRET` to a strong secret in production; the application rejects the development
+default when `APP_ENV=production`. Set `PORT` as required by the hosting platform.
+
+Build and run the Docker image with persistent storage for the local SQLite database:
+
+    docker build -t tasks-api .
+    docker run --rm -p 8000:8000 -v tasks-data:/data tasks-api
+
+For Turso, provide the remote URL and token through environment variables instead:
+
+    docker run --rm -p 8000:8000 \
+      -e APP_ENV=production \
+      -e JWT_SECRET=replace-with-a-strong-secret \
+      -e DATABASE_URL=libsql://your-database.turso.io \
+      -e DATABASE_AUTH_TOKEN=your-token \
+      tasks-api
+
+The GitHub Actions workflow runs formatting, lint, type-check, and tests for pushes and
+pull requests. The ungraded `ui/` directory is excluded from lint.
+
+### Additional bonuses claimed
+
+- Bonus 17: Docker image and `.dockerignore`
+- Bonus 18: GitHub Actions CI
+- Bonus 19: Remote Turso/libSQL authentication token support
+- Bonus 20: Bare `deno lint` excludes the ungraded UI

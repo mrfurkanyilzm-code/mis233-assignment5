@@ -9,8 +9,11 @@ import { Pool } from "./pool.ts";
 export type Db = ReturnType<typeof createDb>;
 
 /** Open a database. Tests pass "file::memory:" or a temporary file. */
-export function createDb(url: string, poolSize = 3) {
-  const clients = Array.from({ length: poolSize }, () => createClient({ url }));
+export function createDb(url: string, poolSize = 3, authToken?: string) {
+  const clients = Array.from(
+    { length: poolSize },
+    () => createClient({ url, ...(authToken ? { authToken } : {}) }),
+  );
   const pool = new Pool<Client>(clients);
   const client = clients[0];
   const db = drizzle(client, { schema });

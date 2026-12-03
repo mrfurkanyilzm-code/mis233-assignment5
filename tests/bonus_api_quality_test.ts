@@ -86,6 +86,10 @@ Deno.test("health, readiness, and configuration validation work", async () => {
 
   assertEquals(parseConfig({}).PORT, 8000);
   assertEquals(parseConfig({}).DATABASE_URL, "file:./tasks.db");
+  assertEquals(
+    parseConfig({ DATABASE_AUTH_TOKEN: "test-auth-token" }).DATABASE_AUTH_TOKEN,
+    "test-auth-token",
+  );
   assertThrows(
     () => parseConfig({ PORT: "not-a-number" }),
     Error,
