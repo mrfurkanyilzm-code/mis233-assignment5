@@ -1,9 +1,9 @@
-// STUDENT NAME, STUDENT NUMBER
+// Muhammet Furkan Yılmaz - 2024502108
 import { createApp } from "./app.ts";
 import { createDb, migrate } from "./db.ts";
+import { config } from "./config.ts";
 
-const db = createDb(Deno.env.get("DATABASE_URL") ?? "file:./tasks.db");
+const db = createDb(config.DATABASE_URL);
 await migrate(db);
 
-const port = Number(Deno.env.get("PORT") ?? 8000);
-Deno.serve({ port }, createApp(db).fetch);
+Deno.serve({ port: config.PORT }, createApp(db).fetch);

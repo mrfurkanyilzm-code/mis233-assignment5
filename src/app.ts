@@ -4,19 +4,51 @@ import { and, asc, count, eq, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { drizzle } from "drizzle-orm/libsql";
 import type { Db } from "./db.ts";
-import { checkPassword, createSession, hashPassword, requireAuth } from "./auth.ts";
+import {
+  checkPassword,
+  hashPassword,
+  requireAuth,
+  requireRole,
+  signToken,
+} from "./auth.ts";
 import type { Env } from "./auth.ts";
 import { tasks, users } from "./schema.ts";
 import * as schema from "./schema.ts";
+import { config } from "./config.ts";
 
 /** Build the whole application around a database, so tests can give it their own. */
 export function createApp(db: Db) {
   const app = new Hono<Env>();
+  const loginFailures = new Map<string, { n: number; reset: number }>();
+
+  app.use("*", async (c, next) => {
+    const requestId = crypto.randomUUID();
+    const started = performance.now();
+    c.set("requestId", requestId);
+    await next();
+    c.header("x-request-id", requestId);
+    console.log(JSON.stringify({
+      requestId,
+      method: c.req.method,
+      path: c.req.path,
+      status: c.res.status,
+      ms: Math.round((performance.now() - started) * 100) / 100,
+    }));
+  });
 
   app.use("/api/*", requireAuth(db));
 
   // Worked example: a health check.
   app.get("/health", (c) => c.json({ ok: true }));
+  app.get("/healthz", (c) => c.json({ ok: true }));
+  app.get("/readyz", async (c) => {
+    try {
+      await db.pool.use((client) => client.execute("SELECT 1"));
+      return c.json({ ready: true });
+    } catch {
+      return c.json({ ready: false }, 503);
+    }
+  });
 
   const credentialsSchema = z.object({
     email: z.email(),
@@ -41,9 +73,10 @@ export function createApp(db: Db) {
       return c.json({ error: "validation failed", issues: parsed.error.issues }, 400);
     }
 
+    const email = parsed.data.email.trim().toLowerCase();
     const [existingUser] = await db.pool.use((client) =>
       drizzle(client, { schema }).select({ id: users.id }).from(users).where(
-        eq(users.email, parsed.data.email),
+        eq(users.email, email),
       ).limit(1)
     );
     if (existingUser) {
@@ -53,8 +86,9 @@ export function createApp(db: Db) {
     const user = await db.pool.use((client) =>
       drizzle(client, { schema }).transaction(async (tx) => {
         const [registeredUser] = await tx.insert(users).values({
-          email: parsed.data.email,
+          email,
           passwordHash: await hashPassword(parsed.data.password),
+          role: config.ADMIN_EMAIL?.trim().toLowerCase() === email ? "admin" : "user",
         }).returning({ id: users.id, email: users.email });
         await tx.insert(tasks).values({
           userId: registeredUser.id,
@@ -73,16 +107,48 @@ export function createApp(db: Db) {
       return c.json({ error: "validation failed", issues: parsed.error.issues }, 400);
     }
 
+    const email = parsed.data.email.trim().toLowerCase();
+    const now = Date.now();
+    let failure = loginFailures.get(email);
+    if (failure && now >= failure.reset) {
+      loginFailures.delete(email);
+      failure = undefined;
+    }
+    if (failure && failure.n >= 5) {
+      const retryAfter = Math.max(1, Math.ceil((failure.reset - now) / 1000));
+      c.header("Retry-After", String(retryAfter));
+      return c.json({ error: "too many login attempts" }, 429);
+    }
+
     const [user] = await db.pool.use((client) =>
       drizzle(client, { schema }).select().from(users).where(
-        eq(users.email, parsed.data.email),
+        eq(users.email, email),
       ).limit(1)
     );
     if (!user || !await checkPassword(parsed.data.password, user.passwordHash)) {
+      if (failure) {
+        failure.n++;
+      } else {
+        failure = { n: 1, reset: now + 60_000 };
+      }
+      loginFailures.set(email, failure);
       return c.json({ error: "invalid email or password" }, 401);
     }
 
-    return c.json({ token: await createSession(db, user.id) });
+    loginFailures.delete(email);
+    return c.json({ token: await signToken(user.id) });
+  });
+
+  app.get("/api/admin/users", requireRole("admin"), async (c) => {
+    const userList = await db.pool.use((client) =>
+      drizzle(client, { schema }).select({
+        id: users.id,
+        email: users.email,
+        role: users.role,
+        createdAt: users.createdAt,
+      }).from(users)
+    );
+    return c.json(userList);
   });
 
   app.get("/api/tasks", async (c) => {
@@ -246,10 +312,10 @@ export function createApp(db: Db) {
     return c.json(summary);
   });
 
-  app.notFound((c) => c.json({ error: "not found" }, 404));
+  app.notFound((c) => c.json({ error: "not found", requestId: c.get("requestId") }, 404));
   app.onError((err, c) => {
     console.error(err);
-    return c.json({ error: "internal error" }, 500);
+    return c.json({ error: "internal error", requestId: c.get("requestId") }, 500);
   });
   return app;
 }

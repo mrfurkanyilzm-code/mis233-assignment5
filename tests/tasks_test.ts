@@ -207,5 +207,7 @@ Deno.test("unknown routes return the unified not-found response", async () => {
   const response = await app.request("/unknown-route");
 
   assertEquals(response.status, 404);
-  assertEquals(await response.json(), { error: "not found" });
+  const body = object(await response.json());
+  assertEquals(body.error, "not found");
+  assert(typeof body.requestId === "string");
 });

@@ -1,39 +1,44 @@
 // Muhammet Furkan Yılmaz - 2024502108
 import bcrypt from "bcryptjs";
+import { jwtVerify, SignJWT } from "jose";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/libsql";
 import type { MiddlewareHandler } from "hono";
 import type { Db } from "./db.ts";
+import { config } from "./config.ts";
+import * as schema from "./schema.ts";
+import { users } from "./schema.ts";
 
-export type Env = { Variables: { userId: number } };
+export type UserRole = "user" | "admin";
+export type Env = {
+  Variables: { userId: number; role: UserRole; requestId: string };
+};
 
 export const hashPassword = (plain: string) => bcrypt.hash(plain, 10);
 export const checkPassword = (plain: string, hash: string) => bcrypt.compare(plain, hash);
 
-const SESSION_SECONDS = 60 * 60; // a session lives for one hour
+const jwtSecret = new TextEncoder().encode(config.JWT_SECRET);
 
-/** Log a user in: store a random token for them and return it. */
-export async function createSession(db: Db, userId: number): Promise<string> {
-  const token = crypto.randomUUID();
-  await db.pool.use((client) =>
-    client.execute({
-      sql:
-        "INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, strftime('%s','now') + ?)",
-      args: [token, userId, SESSION_SECONDS],
-    })
-  );
-  return token;
+export async function signToken(userId: number, expiresIn = "1h"): Promise<string> {
+  return await new SignJWT({})
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(String(userId))
+    .setIssuedAt()
+    .setExpirationTime(expiresIn)
+    .sign(jwtSecret);
 }
 
-/** Return the user id that owns a valid, unexpired token, or null. */
-export async function userIdFromToken(db: Db, token: string): Promise<number | null> {
-  const res = await db.pool.use((client) =>
-    client.execute({
-      sql:
-        "SELECT user_id FROM sessions WHERE token = ? AND expires_at > strftime('%s','now')",
-      args: [token],
-    })
-  );
-  const id = res.rows[0]?.user_id;
-  return id === undefined ? null : Number(id);
+export async function verifyToken(token: string): Promise<number | null> {
+  try {
+    const { payload } = await jwtVerify(token, jwtSecret, { algorithms: ["HS256"] });
+    if (typeof payload.sub !== "string" || !/^[1-9]\d*$/.test(payload.sub)) {
+      return null;
+    }
+    const userId = Number(payload.sub);
+    return Number.isSafeInteger(userId) ? userId : null;
+  } catch {
+    return null;
+  }
 }
 
 export function requireAuth(db: Db): MiddlewareHandler<Env> {
@@ -44,12 +49,36 @@ export function requireAuth(db: Db): MiddlewareHandler<Env> {
       return c.json({ error: "unauthorized" }, 401);
     }
 
-    const userId = await userIdFromToken(db, match[1]);
+    const userId = await verifyToken(match[1]);
     if (userId === null) {
       return c.json({ error: "unauthorized" }, 401);
     }
 
+    const [user] = await db.pool.use((client) =>
+      drizzle(client, { schema }).select({
+        id: users.id,
+        role: users.role,
+      }).from(users).where(eq(users.id, userId)).limit(1)
+    );
+    if (!user) {
+      return c.json({ error: "unauthorized" }, 401);
+    }
+
     c.set("userId", userId);
+    c.set("role", user.role);
+    await next();
+  };
+}
+
+export function requireRole(...roles: UserRole[]): MiddlewareHandler<Env> {
+  return async (c, next) => {
+    const role = c.get("role");
+    if (!role) {
+      return c.json({ error: "unauthenticated" }, 401);
+    }
+    if (!roles.includes(role)) {
+      return c.json({ error: "forbidden" }, 403);
+    }
     await next();
   };
 }
